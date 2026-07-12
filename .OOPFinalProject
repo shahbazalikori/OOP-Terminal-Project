@@ -1,0 +1,1119 @@
+# Auto detect text files and perform LF normalization
+* text=auto
+import javax.swing.*;
+import javax.swing.table.DefaultTableModel;
+import java.awt.*;
+import java.awt.event.*;
+import java.io.*;
+import java.util.ArrayList;
+
+//result cal
+interface ResultCalculator {
+    static final double PASS_PERCENTAGE = 50.0;
+    
+    double calculateTotal();
+    double calculatePercentage();
+    String calculateGrade();
+}
+
+//scholarship
+class ScholarshipPolicy {
+    public static boolean isEligible(Student s) {
+        return s.getTranscript().getGPA() >= 3.7;
+    }
+    
+    public static String getScholarshipStatus(Student s) {
+        if (isEligible(s)) {
+            return "Eligible";
+        } else {
+            return "Not Eligible";
+        }
+    }
+}
+
+//metrics
+class GlobalMetrics {
+    private static int totalStudents = 0;
+    private static int totalCourses = 0;
+    private static int passedStudents = 0;
+    private static double totalGPA = 0.0;
+    
+    public static void updateMetrics(RecordList<Student> students, RecordList<Course> courses) {
+        totalStudents = students.getAll().size();
+        totalCourses = courses.getAll().size();
+        
+        passedStudents = 0;
+        totalGPA = 0.0;
+        
+        for (int i = 0; i < students.getAll().size(); i++) {
+            Student s = students.getAll().get(i);
+            double gpa = s.getTranscript().getGPA();
+            totalGPA += gpa;
+            
+            if (s.calculatePercentage() >= ResultCalculator.PASS_PERCENTAGE) {
+                passedStudents++;
+            }
+        }
+    }
+    
+    public static int getTotalStudents() { 
+        return totalStudents; 
+    }
+    
+    public static int getTotalCourses() { 
+        return totalCourses; 
+    }
+    
+    public static int getPassedStudents() { 
+        return passedStudents; 
+    }
+    
+    public static double getAverageGPA() {
+        if (totalStudents == 0) {
+            return 0.0;
+        } else {
+            return totalGPA / totalStudents;
+        }
+    }
+    
+    public static double getPassRate() {
+        if (totalStudents == 0) {
+            return 0.0;
+        } else {
+            return (double) passedStudents / totalStudents * 100;
+        }
+    }
+}
+
+//Course ins
+class CourseInstructor implements Serializable {
+    private String name;
+    private String qualification;
+
+    public CourseInstructor(String name, String qualification) {
+        this.name = name;
+        this.qualification = qualification;
+    }
+
+    public String getName() { 
+        return name; 
+    }
+    
+    public String getQualification() { 
+        return qualification; 
+    }
+}
+
+//course
+class Course implements Serializable {
+    private String courseCode;
+    private String title;
+    private int creditHours;
+    private CourseInstructor instructor;
+    public static int totalCourses = 0;
+
+    public Course(String code, String title, int credit, CourseInstructor instr) {
+        this.courseCode = code;
+        this.title = title;
+        this.creditHours = credit;
+        this.instructor = instr;
+        totalCourses++;
+    }
+
+    public String getCourseCode() { 
+        return courseCode; 
+    }
+    
+    public String getTitle() { 
+        return title; 
+    }
+    
+    public int getCreditHours() { 
+        return creditHours; 
+    }
+    
+    public CourseInstructor getInstructor() { 
+        return instructor; 
+    }
+}
+
+//entry Class
+class ResultEntry implements Serializable {
+    private Course course;
+    private double marksObtained;
+
+    public ResultEntry(Course c, double m) {
+        this.course = c;
+        this.marksObtained = m;
+    }
+
+    public Course getCourse() { 
+        return course; 
+    }
+    
+    public double getMarksObtained() { 
+        return marksObtained; 
+    }
+}
+
+//transcript
+class Transcript implements Serializable {
+    private ArrayList<ResultEntry> results = new ArrayList<>();
+
+    public void addResultEntry(ResultEntry r) { 
+        results.add(r); 
+    }
+    
+    public ArrayList<ResultEntry> getResults() { 
+        return results; 
+    }
+
+    public double getTotalMarks() {
+        double total = 0;
+        for (int i = 0; i < results.size(); i++) {
+            total += results.get(i).getMarksObtained();
+        }
+        return total;
+    }
+
+    public double getGPA() {
+        double totalPoints = 0;
+        int totalCredits = 0;
+
+        for (int i = 0; i < results.size(); i++) {
+            ResultEntry r = results.get(i);
+            double marks = r.getMarksObtained();
+            int cr = r.getCourse().getCreditHours();
+            totalCredits += cr;
+
+            double gp;
+            if (marks >= 85) {
+                gp = 4.0;
+            } else if (marks >= 75) {
+                gp = 3.5;
+            } else if (marks >= 65) {
+                gp = 3.0;
+            } else if (marks >= 50) {
+                gp = 2.0;
+            } else {
+                gp = 0.0;
+            }
+
+            totalPoints += gp * cr;
+        }
+
+        if (totalCredits == 0) {
+            return 0;
+        } else {
+            return totalPoints / totalCredits;
+        }
+    }
+    
+    public String getGradeForMarks(double marks) {
+        if (marks >= 85) {
+            return "A";
+        } else if (marks >= 75) {
+            return "B";
+        } else if (marks >= 65) {
+            return "C";
+        } else if (marks >= 50) {
+            return "D";
+        } else {
+            return "F";
+        }
+    }
+}
+
+//student(Abstract)
+abstract class Student implements ResultCalculator, Serializable {
+    protected String studentId;
+    protected String name;
+    protected String program;
+    protected Transcript transcript;
+    public static int totalStudents = 0;
+
+    public Student(String id, String n, String p) {
+        studentId = id;
+        name = n;
+        program = p;
+        transcript = new Transcript();
+        totalStudents++;
+    }
+
+    public void addCourse(Course c, double m) {
+        transcript.addResultEntry(new ResultEntry(c, m));
+    }
+
+    public String getStudentId() { 
+        return studentId; 
+    }
+    
+    public String getName() { 
+        return name; 
+    }
+    
+    public String getProgram() { 
+        return program; 
+    }
+    
+    public Transcript getTranscript() { 
+        return transcript; 
+    }
+
+    @Override
+    public double calculateTotal() {
+        return transcript.getTotalMarks();
+    }
+
+    @Override
+    public double calculatePercentage() {
+        int courseCount = transcript.getResults().size();
+        if (courseCount == 0) {
+            return 0;
+        } else {
+            return calculateTotal() / courseCount;
+        }
+    }
+
+    @Override
+    public String calculateGrade() {
+        double p = calculatePercentage();
+        if (p >= 85) {
+            return "A";
+        } else if (p >= 75) {
+            return "B";
+        } else if (p >= 65) {
+            return "C";
+        } else if (p >= ResultCalculator.PASS_PERCENTAGE) {
+            return "D";
+        } else {
+            return "F";
+        }
+    }
+
+    public String toString() {
+        return studentId + " - " + name;
+    }
+}
+
+//student child classes
+class ScienceStudent extends Student {
+    public ScienceStudent(String id, String n) { 
+        super(id, n, "Science"); 
+    }
+}
+
+class ArtsStudent extends Student {
+    public ArtsStudent(String id, String n) { 
+        super(id, n, "Arts"); 
+    }
+}
+ 
+class EngineeringStudent extends Student {
+    public EngineeringStudent(String id, String n) { 
+        super(id, n, "Engineering"); 
+    }
+}
+
+//recordlist(generic)
+class RecordList<T> implements Serializable {
+    private ArrayList<T> items = new ArrayList<>();
+
+    public void add(T item) { 
+        items.add(item); 
+    }
+
+    public void remove(String id) {
+        for (int i = 0; i < items.size(); i++) {
+            Object item = items.get(i);
+            if (item instanceof Student && ((Student) item).getStudentId().equals(id)) {
+                items.remove(i);
+                return;
+            } else if (item instanceof Course && ((Course) item).getCourseCode().equals(id)) {
+                items.remove(i);
+                return;
+            }
+        }
+    }
+
+    public ArrayList<T> getAll() { 
+        return items; 
+    }
+}
+
+//datastore(generics)
+class DataStore<T> {
+    public void saveToFile(String fname, RecordList<T> items) {
+        try {
+            ObjectOutputStream out = new ObjectOutputStream(new FileOutputStream(fname));
+            out.writeObject(items);
+            out.close();
+        } catch (Exception e) {
+            JOptionPane.showMessageDialog(null, "Save Error: " + e.getMessage());
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    public RecordList<T> loadFromFile(String fname) {
+        try {
+            ObjectInputStream in = new ObjectInputStream(new FileInputStream(fname));
+            RecordList<T> items = (RecordList<T>) in.readObject();
+            in.close();
+            return items;
+        } catch (Exception e) {
+            return new RecordList<>();
+        }
+    }
+}
+
+//Main
+public class StudentResultManagementSystem {
+    private static JFrame mainFrame;
+    private static RecordList<Student> students = new RecordList<>();
+    private static RecordList<Course> courses = new RecordList<>();
+    private static DataStore<Student> studentStore = new DataStore<>();
+    private static DataStore<Course> courseStore = new DataStore<>();
+
+    private static JTable studentTable, courseTable, resultTable;
+    private static DefaultTableModel studentModel, courseModel, resultModel;
+    private static JTextArea displayArea;
+
+    public static void main(String[] args) {
+        SwingUtilities.invokeLater(() -> {
+            createMainFrame();
+            loadData();
+        });
+    }
+
+    private static void createMainFrame() {
+        mainFrame = new JFrame("Student Result Management System");
+        mainFrame.setSize(500, 400);
+        mainFrame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+        mainFrame.setLocationRelativeTo(null);
+
+        // Main panel with 4 buttons
+        JPanel mainPanel = new JPanel(new GridLayout(4, 1, 10, 10));
+        mainPanel.setBorder(BorderFactory.createEmptyBorder(50, 50, 50, 50));
+        mainPanel.setBackground(Color.LIGHT_GRAY);
+
+        //4 main buttons 
+        JButton studentBtn = createButton("Students", new Color(173, 216, 230)); // Light blue
+        JButton courseBtn = createButton("Courses", new Color(173, 216, 230)); // Light blue
+        JButton resultBtn = createButton("Results", new Color(173, 216, 230)); // Light blue
+        JButton reportBtn = createButton("Reports", new Color(173, 216, 230)); // Light blue
+
+        //  action listeners
+        studentBtn.addActionListener(e -> showStudentManagement());
+        courseBtn.addActionListener(e -> showCourseManagement());
+        resultBtn.addActionListener(e -> showResultManagement());
+        reportBtn.addActionListener(e -> showReportPanel());
+
+        //  buttons to panel
+        mainPanel.add(studentBtn);
+        mainPanel.add(courseBtn);
+        mainPanel.add(resultBtn);
+        mainPanel.add(reportBtn);
+
+        //menu bar for additional functions
+        JMenuBar menuBar = new JMenuBar();
+        JMenu fileMenu = new JMenu("File");
+        
+        JMenuItem loadSampleItem = new JMenuItem("Load Sample Data");
+        loadSampleItem.addActionListener(e -> loadSampleData());
+        
+        JMenuItem saveItem = new JMenuItem("Save Data");
+        saveItem.addActionListener(e -> saveData());
+        
+        JMenuItem exitItem = new JMenuItem("Exit");
+        exitItem.addActionListener(e -> System.exit(0));
+        
+        fileMenu.add(loadSampleItem);
+        fileMenu.add(saveItem);
+        fileMenu.addSeparator();
+        fileMenu.add(exitItem);
+        
+        JMenu helpMenu = new JMenu("Help");
+        JMenuItem aboutItem = new JMenuItem("About");
+        aboutItem.addActionListener(e -> JOptionPane.showMessageDialog(mainFrame, 
+            "Student Result Management System\nVersion 1.0"));
+        helpMenu.add(aboutItem);
+        
+        menuBar.add(fileMenu);
+        menuBar.add(helpMenu);
+        
+        mainFrame.setJMenuBar(menuBar);
+        mainFrame.add(mainPanel);
+        mainFrame.setVisible(true);
+    }
+
+    private static JButton createButton(String text, Color color) {
+        JButton button = new JButton(text);
+        button.setFont(new Font("Arial", Font.BOLD, 18));
+        button.setBackground(color);
+        button.setForeground(Color.BLACK);
+        button.setFocusPainted(false);
+        button.setBorder(BorderFactory.createRaisedBevelBorder());
+        button.setPreferredSize(new Dimension(200, 60));
+        
+
+        button.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseEntered(MouseEvent e) {
+                button.setBackground(color.darker());
+            }
+            
+            @Override
+            public void mouseExited(MouseEvent e) {
+                button.setBackground(color);
+            }
+        });
+        
+        return button;
+    }
+
+    //Student management
+
+    private static void showStudentManagement() {
+        JFrame studentFrame = new JFrame("Student Management");
+        studentFrame.setSize(600, 500);
+        studentFrame.setLocationRelativeTo(mainFrame);
+
+        JPanel panel = new JPanel(new BorderLayout(10, 10));
+        panel.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
+
+        // Input panel
+        JPanel inputPanel = new JPanel(new GridLayout(4, 2, 5, 5));
+        inputPanel.setBorder(BorderFactory.createTitledBorder("Add New Student"));
+        
+        JTextField idField = new JTextField();
+        JTextField nameField = new JTextField();
+        JComboBox<String> programCombo = new JComboBox<>(new String[]{"Science", "Arts", "Engineering"});
+        
+        inputPanel.add(new JLabel("Student ID:"));
+        inputPanel.add(idField);
+        inputPanel.add(new JLabel("Name:"));
+        inputPanel.add(nameField);
+        inputPanel.add(new JLabel("Program:"));
+        inputPanel.add(programCombo);
+        
+        JButton addBtn = new JButton("Add Student");
+        JButton removeBtn = new JButton("Remove Selected");
+        
+        inputPanel.add(addBtn);
+        inputPanel.add(removeBtn);
+
+        // Table
+        String[] columns = {"ID", "Name", "Program", "GPA", "Scholarship"};
+        studentModel = new DefaultTableModel(columns, 0) {
+            @Override
+            public boolean isCellEditable(int row, int column) {
+                return false;
+            }
+        };
+        
+        studentTable = new JTable(studentModel);
+        refreshStudentTable();
+        
+        JScrollPane scrollPane = new JScrollPane(studentTable);
+
+        // Button actions
+        addBtn.addActionListener(e -> {
+            String id = idField.getText().trim();
+            String name = nameField.getText().trim();
+            String program = (String) programCombo.getSelectedItem();
+            
+            if (id.isEmpty() || name.isEmpty()) {
+                JOptionPane.showMessageDialog(studentFrame, "Please fill all fields!");
+                return;
+            }
+            
+            // Check if ID exists
+            boolean idExists = false;
+            for (int i = 0; i < students.getAll().size(); i++) {
+                if (students.getAll().get(i).getStudentId().equals(id)) {
+                    idExists = true;
+                    break;
+                }
+            }
+            
+            if (idExists) {
+                JOptionPane.showMessageDialog(studentFrame, "Student ID already exists!");
+                return;
+            }
+            
+            Student student = null;
+            if (program.equals("Science")) {
+                student = new ScienceStudent(id, name);
+            } else if (program.equals("Arts")) {
+                student = new ArtsStudent(id, name);
+            } else if (program.equals("Engineering")) {
+                student = new EngineeringStudent(id, name);
+            }
+            
+            if (student != null) {
+                students.add(student);
+                refreshStudentTable();
+                idField.setText("");
+                nameField.setText("");
+                JOptionPane.showMessageDialog(studentFrame, "Student added successfully!");
+            }
+        });
+        
+        removeBtn.addActionListener(e -> {
+            int selectedRow = studentTable.getSelectedRow();
+            if (selectedRow == -1) {
+                JOptionPane.showMessageDialog(studentFrame, "Please select a student to remove!");
+                return;
+            }
+            
+            String studentId = (String) studentTable.getValueAt(selectedRow, 0);
+            students.remove(studentId);
+            refreshStudentTable();
+            JOptionPane.showMessageDialog(studentFrame, "Student removed successfully!");
+        });
+
+        panel.add(inputPanel, BorderLayout.NORTH);
+        panel.add(scrollPane, BorderLayout.CENTER);
+        
+        studentFrame.add(panel);
+        studentFrame.setVisible(true);
+    }
+
+    
+      // COURSE MANAGEMENT
+    
+    private static void showCourseManagement() {
+        JFrame courseFrame = new JFrame("Course Management");
+        courseFrame.setSize(600, 500);
+        courseFrame.setLocationRelativeTo(mainFrame);
+
+        JPanel panel = new JPanel(new BorderLayout(10, 10));
+        panel.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
+
+        // Input panel
+        JPanel inputPanel = new JPanel(new GridLayout(5, 2, 5, 5));
+        inputPanel.setBorder(BorderFactory.createTitledBorder("Add New Course"));
+        
+        JTextField codeField = new JTextField();
+        JTextField titleField = new JTextField();
+        JTextField creditField = new JTextField();
+        JTextField insNameField = new JTextField();
+        JTextField insQualField = new JTextField();
+        
+        inputPanel.add(new JLabel("Course Code:"));
+        inputPanel.add(codeField);
+        inputPanel.add(new JLabel("Title:"));
+        inputPanel.add(titleField);
+        inputPanel.add(new JLabel("Credit Hours:"));
+        inputPanel.add(creditField);
+        inputPanel.add(new JLabel("Instructor Name:"));
+        inputPanel.add(insNameField);
+        inputPanel.add(new JLabel("Instructor Qualification:"));
+        inputPanel.add(insQualField);
+        
+        JButton addBtn = new JButton("Add Course");
+        JButton removeBtn = new JButton("Remove Selected");
+        
+        JPanel buttonPanel = new JPanel(new GridLayout(1, 2, 5, 5));
+        buttonPanel.add(addBtn);
+        buttonPanel.add(removeBtn);
+        
+        panel.add(inputPanel, BorderLayout.NORTH);
+        panel.add(buttonPanel, BorderLayout.SOUTH);
+
+        // Table
+        String[] columns = {"Code", "Title", "Credits", "Instructor"};
+        courseModel = new DefaultTableModel(columns, 0) {
+            @Override
+            public boolean isCellEditable(int row, int column) {
+                return false;
+            }
+        };
+        
+        courseTable = new JTable(courseModel);
+        refreshCourseTable();
+        
+        JScrollPane scrollPane = new JScrollPane(courseTable);
+
+        // Button actions
+        addBtn.addActionListener(e -> {
+            try {
+                String code = codeField.getText().trim();
+                String title = titleField.getText().trim();
+                int credits = Integer.parseInt(creditField.getText().trim());
+                String insName = insNameField.getText().trim();
+                String insQual = insQualField.getText().trim();
+                
+                if (code.isEmpty() || title.isEmpty() || insName.isEmpty() || insQual.isEmpty()) {
+                    JOptionPane.showMessageDialog(courseFrame, "Please fill all fields!");
+                    return;
+                }
+                
+                CourseInstructor instructor = new CourseInstructor(insName, insQual);
+                Course course = new Course(code, title, credits, instructor);
+                courses.add(course);
+                
+                refreshCourseTable();
+                codeField.setText("");
+                titleField.setText("");
+                creditField.setText("");
+                insNameField.setText("");
+                insQualField.setText("");
+                
+                JOptionPane.showMessageDialog(courseFrame, "Course added successfully!");
+            } catch (NumberFormatException ex) {
+                JOptionPane.showMessageDialog(courseFrame, "Please enter valid credit hours!");
+            }
+        });
+        
+        removeBtn.addActionListener(e -> {
+            int selectedRow = courseTable.getSelectedRow();
+            if (selectedRow == -1) {
+                JOptionPane.showMessageDialog(courseFrame, "Please select a course to remove!");
+                return;
+            }
+            
+            String courseCode = (String) courseTable.getValueAt(selectedRow, 0);
+            courses.remove(courseCode);
+            refreshCourseTable();
+            JOptionPane.showMessageDialog(courseFrame, "Course removed successfully!");
+        });
+
+        panel.add(scrollPane, BorderLayout.CENTER);
+        courseFrame.add(panel);
+        courseFrame.setVisible(true);
+    }
+
+   
+      // RESULT MANAGEMENT
+   
+    private static void showResultManagement() {
+        JFrame resultFrame = new JFrame("Result Management");
+        resultFrame.setSize(700, 500);
+        resultFrame.setLocationRelativeTo(mainFrame);
+
+        JPanel panel = new JPanel(new BorderLayout(10, 10));
+        panel.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
+
+        // Input panel
+        JPanel inputPanel = new JPanel(new GridLayout(3, 2, 5, 5));
+        inputPanel.setBorder(BorderFactory.createTitledBorder("Add Result"));
+        
+        JComboBox<String> studentCombo = new JComboBox<>();
+        JComboBox<String> courseCombo = new JComboBox<>();
+        JTextField marksField = new JTextField();
+        
+        refreshStudentCombo(studentCombo);
+        refreshCourseCombo(courseCombo);
+        
+        inputPanel.add(new JLabel("Select Student:"));
+        inputPanel.add(studentCombo);
+        inputPanel.add(new JLabel("Select Course:"));
+        inputPanel.add(courseCombo);
+        inputPanel.add(new JLabel("Marks:"));
+        inputPanel.add(marksField);
+        
+        JButton addBtn = new JButton("Add Result");
+        inputPanel.add(addBtn);
+
+        // Table
+        String[] columns = {"Student ID", "Student Name", "Course", "Marks"};
+        resultModel = new DefaultTableModel(columns, 0) {
+            @Override
+            public boolean isCellEditable(int row, int column) {
+                return false;
+            }
+        };
+        
+        resultTable = new JTable(resultModel);
+        refreshResultTable();
+        
+        JScrollPane scrollPane = new JScrollPane(resultTable);
+
+        // Button action
+        addBtn.addActionListener(e -> {
+            try {
+                int studentIndex = studentCombo.getSelectedIndex();
+                int courseIndex = courseCombo.getSelectedIndex();
+                double marks = Double.parseDouble(marksField.getText().trim());
+                
+                if (studentIndex == -1 || courseIndex == -1) {
+                    JOptionPane.showMessageDialog(resultFrame, "Please select both student and course!");
+                    return;
+                }
+                
+                if (marks < 0 || marks > 100) {
+                    JOptionPane.showMessageDialog(resultFrame, "Marks must be between 0 and 100!");
+                    return;
+                }
+                
+                Student student = students.getAll().get(studentIndex);
+                Course course = courses.getAll().get(courseIndex);
+                
+                student.addCourse(course, marks);
+                refreshResultTable();
+                refreshStudentTable();
+                marksField.setText("");
+                
+                JOptionPane.showMessageDialog(resultFrame, "Result added successfully!");
+            } catch (NumberFormatException ex) {
+                JOptionPane.showMessageDialog(resultFrame, "Please enter valid marks!");
+            }
+        });
+
+        panel.add(inputPanel, BorderLayout.NORTH);
+        panel.add(scrollPane, BorderLayout.CENTER);
+        resultFrame.add(panel);
+        resultFrame.setVisible(true);
+    }
+
+   
+     //  REPORT PANEL
+
+    private static void showReportPanel() {
+        JFrame reportFrame = new JFrame("Reports");
+        reportFrame.setSize(500, 400);
+        reportFrame.setLocationRelativeTo(mainFrame);
+
+        JPanel panel = new JPanel(new BorderLayout(10, 10));
+        panel.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
+
+        // Button panel
+        JPanel buttonPanel = new JPanel(new GridLayout(4, 1, 10, 10));
+        
+        JButton studentReportBtn = new JButton("Student Report");
+        JButton courseReportBtn = new JButton("Course Report");
+        JButton statsBtn = new JButton("Statistics");
+        JButton scholarshipBtn = new JButton("Scholarship Report");
+        
+        buttonPanel.add(studentReportBtn);
+        buttonPanel.add(courseReportBtn);
+        buttonPanel.add(statsBtn);
+        buttonPanel.add(scholarshipBtn);
+
+        // Display area
+        displayArea = new JTextArea(15, 40);
+        displayArea.setEditable(false);
+        JScrollPane scrollPane = new JScrollPane(displayArea);
+
+        // Button actions
+        studentReportBtn.addActionListener(e -> showStudentReport());
+        courseReportBtn.addActionListener(e -> showCourseReport());
+        statsBtn.addActionListener(e -> showStatistics());
+        scholarshipBtn.addActionListener(e -> showScholarshipReport());
+
+        panel.add(buttonPanel, BorderLayout.WEST);
+        panel.add(scrollPane, BorderLayout.CENTER);
+        reportFrame.add(panel);
+        reportFrame.setVisible(true);
+    }
+
+    
+      // refresh
+
+    private static void refreshStudentTable() {
+        if (studentModel == null) return;
+        
+        studentModel.setRowCount(0);
+        for (int i = 0; i < students.getAll().size(); i++) {
+            Student s = students.getAll().get(i);
+            Object[] row = {
+                s.getStudentId(),
+                s.getName(),
+                s.getProgram(),
+                String.format("%.2f", s.getTranscript().getGPA()),
+                ScholarshipPolicy.getScholarshipStatus(s)
+            };
+            studentModel.addRow(row);
+        }
+    }
+
+    private static void refreshCourseTable() {
+        if (courseModel == null) return;
+        
+        courseModel.setRowCount(0);
+        for (int i = 0; i < courses.getAll().size(); i++) {
+            Course c = courses.getAll().get(i);
+            Object[] row = {
+                c.getCourseCode(),
+                c.getTitle(),
+                c.getCreditHours(),
+                c.getInstructor().getName()
+            };
+            courseModel.addRow(row);
+        }
+    }
+
+    private static void refreshResultTable() {
+        if (resultModel == null) return;
+        
+        resultModel.setRowCount(0);
+        for (int i = 0; i < students.getAll().size(); i++) {
+            Student s = students.getAll().get(i);
+            for (int j = 0; j < s.getTranscript().getResults().size(); j++) {
+                ResultEntry r = s.getTranscript().getResults().get(j);
+                Object[] row = {
+                    s.getStudentId(),
+                    s.getName(),
+                    r.getCourse().getCourseCode(),
+                    r.getMarksObtained()
+                };
+                resultModel.addRow(row);
+            }
+        }
+    }
+
+    private static void refreshStudentCombo(JComboBox<String> combo) {
+        combo.removeAllItems();
+        for (int i = 0; i < students.getAll().size(); i++) {
+            Student s = students.getAll().get(i);
+            combo.addItem(s.getName() + " (" + s.getStudentId() + ")");
+        }
+    }
+
+    private static void refreshCourseCombo(JComboBox<String> combo) {
+        combo.removeAllItems();
+        for (int i = 0; i < courses.getAll().size(); i++) {
+            Course c = courses.getAll().get(i);
+            combo.addItem(c.getTitle() + " (" + c.getCourseCode() + ")");
+        }
+    }
+
+    
+      //report method
+   
+    private static void showStudentReport() {
+        if (students.getAll().isEmpty()) {
+            displayArea.setText("No students found!");
+            return;
+        }
+        
+        String[] names = new String[students.getAll().size()];
+        for (int i = 0; i < students.getAll().size(); i++) {
+            Student s = students.getAll().get(i);
+            names[i] = s.getName() + " (" + s.getStudentId() + ")";
+        }
+        
+        String selected = (String) JOptionPane.showInputDialog(
+            null,
+            "Select Student:",
+            "Student Report",
+            JOptionPane.QUESTION_MESSAGE,
+            null,
+            names,
+            names[0]
+        );
+        
+        if (selected != null) {
+            String studentId = selected.substring(selected.lastIndexOf("(") + 1, selected.lastIndexOf(")"));
+            for (int i = 0; i < students.getAll().size(); i++) {
+                Student s = students.getAll().get(i);
+                if (s.getStudentId().equals(studentId)) {
+                    StringBuilder report = new StringBuilder();
+                    report.append("STUDENT REPORT\n");
+                    report.append("==============\n\n");
+                    report.append("Name: ").append(s.getName()).append("\n");
+                    report.append("ID: ").append(s.getStudentId()).append("\n");
+                    report.append("Program: ").append(s.getProgram()).append("\n");
+                    report.append("Overall GPA: ").append(String.format("%.2f", s.getTranscript().getGPA())).append("\n");
+                    report.append("Overall Percentage: ").append(String.format("%.2f%%", s.calculatePercentage())).append("\n");
+                    report.append("Overall Grade: ").append(s.calculateGrade()).append("\n");
+                    report.append("Scholarship Status: ").append(ScholarshipPolicy.getScholarshipStatus(s)).append("\n\n");
+                    
+                    report.append("COURSE RESULTS:\n");
+                    report.append("---------------\n");
+                    for (int j = 0; j < s.getTranscript().getResults().size(); j++) {
+                        ResultEntry r = s.getTranscript().getResults().get(j);
+                        report.append(r.getCourse().getCourseCode()).append(" - ")
+                              .append(r.getCourse().getTitle()).append(": ")
+                              .append(r.getMarksObtained()).append(" marks\n");
+                    }
+                    
+                    displayArea.setText(report.toString());
+                    break;
+                }
+            }
+        }
+    }
+
+    private static void showCourseReport() {
+        if (courses.getAll().isEmpty()) {
+            displayArea.setText("No courses found!");
+            return;
+        }
+        
+        String[] titles = new String[courses.getAll().size()];
+        for (int i = 0; i < courses.getAll().size(); i++) {
+            titles[i] = courses.getAll().get(i).getTitle();
+        }
+        
+        String selected = (String) JOptionPane.showInputDialog(
+            null,
+            "Select Course:",
+            "Course Report",
+            JOptionPane.QUESTION_MESSAGE,
+            null,
+            titles,
+            titles[0]
+        );
+        
+        if (selected != null) {
+            for (int i = 0; i < courses.getAll().size(); i++) {
+                Course c = courses.getAll().get(i);
+                if (c.getTitle().equals(selected)) {
+                    StringBuilder report = new StringBuilder();
+                    report.append("COURSE REPORT\n");
+                    report.append("=============\n\n");
+                    report.append("Course Code: ").append(c.getCourseCode()).append("\n");
+                    report.append("Title: ").append(c.getTitle()).append("\n");
+                    report.append("Credit Hours: ").append(c.getCreditHours()).append("\n");
+                    report.append("Instructor: ").append(c.getInstructor().getName()).append("\n");
+                    report.append("Instructor Qualification: ").append(c.getInstructor().getQualification()).append("\n");
+                    report.append("Passing Percentage: ").append(ResultCalculator.PASS_PERCENTAGE).append("%\n");
+                    
+                    displayArea.setText(report.toString());
+                    break;
+                }
+            }
+        }
+    }
+
+    private static void showStatistics() {
+        GlobalMetrics.updateMetrics(students, courses);
+        
+        StringBuilder stats = new StringBuilder();
+        stats.append("SYSTEM STATISTICS\n");
+        stats.append("================\n\n");
+        stats.append("Total Students: ").append(GlobalMetrics.getTotalStudents()).append("\n");
+        stats.append("Total Courses: ").append(GlobalMetrics.getTotalCourses()).append("\n");
+        stats.append("Passed Students: ").append(GlobalMetrics.getPassedStudents()).append("\n");
+        stats.append("Pass Rate: ").append(String.format("%.1f%%", GlobalMetrics.getPassRate())).append("\n");
+        stats.append("Average GPA: ").append(String.format("%.2f", GlobalMetrics.getAverageGPA())).append("\n\n");
+        
+        // Count students by program
+        int science = 0, arts = 0, engineering = 0;
+        int eligible = 0;
+        
+        for (int i = 0; i < students.getAll().size(); i++) {
+            Student s = students.getAll().get(i);
+            if (s.getProgram().equals("Science")) {
+                science++;
+            } else if (s.getProgram().equals("Arts")) {
+                arts++;
+            } else if (s.getProgram().equals("Engineering")) {
+                engineering++;
+            }
+            
+            if (ScholarshipPolicy.isEligible(s)) {
+                eligible++;
+            }
+        }
+        
+        stats.append("Students by Program:\n");
+        stats.append("  Science: ").append(science).append("\n");
+        stats.append("  Arts: ").append(arts).append("\n");
+        stats.append("  Engineering: ").append(engineering).append("\n\n");
+        stats.append("Scholarship Eligible: ").append(eligible).append("\n");
+        
+        displayArea.setText(stats.toString());
+    }
+
+    private static void showScholarshipReport() {
+        StringBuilder report = new StringBuilder();
+        report.append("SCHOLARSHIP ELIGIBILITY REPORT\n");
+        report.append("==============================\n\n");
+        
+        int eligibleCount = 0;
+        
+        for (int i = 0; i < students.getAll().size(); i++) {
+            Student s = students.getAll().get(i);
+            boolean eligible = ScholarshipPolicy.isEligible(s);
+            if (eligible) {
+                eligibleCount++;
+            }
+            
+            report.append(s.getName()).append(" (").append(s.getStudentId()).append(")\n");
+            report.append("  Program: ").append(s.getProgram()).append("\n");
+            report.append("  GPA: ").append(String.format("%.2f", s.getTranscript().getGPA())).append("\n");
+            if (eligible) {
+                report.append("  Status: ELIGIBLE\n");
+            } else {
+                report.append("  Status: NOT ELIGIBLE\n");
+            }
+            report.append("\n");
+        }
+        
+        report.append("SUMMARY\n");
+        report.append("=======\n");
+        report.append("Total Students: ").append(students.getAll().size()).append("\n");
+        report.append("Eligible: ").append(eligibleCount).append("\n");
+        report.append("Not Eligible: ").append(students.getAll().size() - eligibleCount).append("\n");
+        
+        displayArea.setText(report.toString());
+    }
+
+    //data management
+    private static void saveData() {
+        studentStore.saveToFile("students.dat", students);
+        courseStore.saveToFile("courses.dat", courses);
+        JOptionPane.showMessageDialog(mainFrame, "Data saved successfully!");
+    }
+
+    private static void loadData() {
+        students = studentStore.loadFromFile("students.dat");
+        courses = courseStore.loadFromFile("courses.dat");
+        
+        refreshStudentTable();
+        refreshCourseTable();
+        refreshResultTable();
+    }
+
+    private static void loadSampleData() {
+        // Clear existing data
+        students = new RecordList<>();
+        courses = new RecordList<>();
+        
+        // Create sample courses
+        CourseInstructor ci1 = new CourseInstructor("Dr. Sajjad", "PhD");
+        CourseInstructor ci2 = new CourseInstructor("Prof. Sajida", "MS");
+        CourseInstructor ci3 = new CourseInstructor("Prof. Umar Iqbal", "MS");
+        CourseInstructor ci4 = new CourseInstructor("Dr. Kamran", "MS");
+        
+        Course c1 = new Course("MATH101", "Calculus", 4, ci1);
+        Course c2 = new Course("ENG101", "English", 3, ci4);
+        Course c3 = new Course("PHY101", "Physics", 4, ci3);
+        Course c4 = new Course("CS101", "Programming", 3, ci2);
+        
+        courses.add(c1);
+        courses.add(c2);
+        courses.add(c3);
+        courses.add(c4);
+        
+        // demo sample students
+        Student s1 = new ScienceStudent("S1001", "Saad Ali");
+        Student s2 = new ScienceStudent("S1002", "Marriam Fatima");
+        Student s3 = new ArtsStudent("A1001", "Harib Khan");
+        Student s4 = new EngineeringStudent("E1001", "Dure Shehwar");
+        
+        students.add(s1);
+        students.add(s2);
+        students.add(s3);
+        students.add(s4);
+        
+        //demo sample results
+        s1.addCourse(c1, 85);
+        s1.addCourse(c3, 78);
+        s2.addCourse(c1, 76);
+        s2.addCourse(c2, 82);
+        s3.addCourse(c2, 90);
+        s3.addCourse(c1, 72);
+        s4.addCourse(c3, 94);
+        s4.addCourse(c4, 87);
+        
+        // Refresh tables
+        refreshStudentTable();
+        refreshCourseTable();
+        refreshResultTable();
+        
+        JOptionPane.showMessageDialog(mainFrame, "Sample data loaded successfully!");
+    }
